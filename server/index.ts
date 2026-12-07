@@ -22,7 +22,7 @@ import { loadLimits, setLimits, limits as videoLimits, report as videoReport, re
 import { checkConnection, rememberCheck, checkStates, hasKey } from "./videoChecks";
 import { toAac, aacAvailable } from "./aac";
 import { generate as aiVideoGenerate, jobStatus as aiVideoStatus, aiVideoConfigured, aiVideoUsage, prices as aiVideoPrices, aiVideoProviders, aiVideoRoutes, aiVideoConnections, testClip as aiVideoTestClip, cheapestOn as aiVideoCheapest, serveFile as aiVideoFile, serveInput as aiVideoInput, AiVideoError } from "./aivideo";
-import { accountRoutes, requireUser, sameOrigin, takeAgentTurn, authCors } from "./accounts";
+import { accountRoutes, requireUser, sameOrigin, takeAgentTurn, authCors, promoteListedAdmins } from "./accounts";
 import { mailConfigured } from "./mailer";
 import { safeFetch, readLimited, BlockedUrlError } from "./safeFetch";
 import { transcribe, transcriptionProvider } from "./transcribe";
@@ -50,6 +50,7 @@ app.set("trust proxy", 1);
 const accounts = accountsEnabled();
 if (accounts) {
   await migrate();
+  await promoteListedAdmins().then((n) => n && console.log(`Made ${n} account(s) from ADMIN_EMAILS admin.`)).catch((e) => console.error("Couldn't apply ADMIN_EMAILS:", e.message));
   await loadSwitches().catch((e) => console.error("Couldn't read the AI video switches:", e.message));
   await loadLimits().catch((e) => console.error("Couldn't read the AI video limits:", e.message));
   if (!process.env.ADMIN_EMAILS?.trim()) console.warn("ADMIN_EMAILS is not set: nobody can approve new accounts. Set it to your email address.");

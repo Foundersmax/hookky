@@ -191,6 +191,24 @@ async function sendVerify(req: Request, u: { id: number; email: string; name: st
   });
 }
 
+/**
+ * Everyone listed in ADMIN_EMAILS whose address is confirmed is an active admin, whenever the list
+ * was set: before, the role was only given at the moment the email was confirmed, so an account
+ * made earlier (or confirmed before the list was set) stayed a user, or waited for an approval
+ * nobody could give. Unconfirmed accounts aren't promoted: confirming proves the address is theirs.
+ * Disabled accounts stay disabled. Runs at startup and at each sign-in.
+ */
+export async function promoteListedAdmins(email?: string): Promise<number> {
+  const list = [...adminEmails()].filter((e) => !email || e === email);
+  if (!list.length) return 0;
+  const r = await db().query(
+    `update users set role = 'admin', status = 'active', approved_at = coalesce(approved_at, now())
+     where email = any($1::text[]) and status in ('pending', 'active') and (role <> 'admin' or status <> 'active')`,
+    [list],
+  );
+  return r.rowCount ?? 0;
+}
+
 async function notifyAdmins(req: Request, u: { email: string; name: string }) {
   const { rows } = await db().query("select email, name from users where role = 'admin' and status = 'active'");
   const to = new Set<string>([...rows.map((r) => r.email as string), ...adminEmails()]);
@@ -325,6 +343,9 @@ export function accountRoutes() {
     const u = rows[0];
     const ok = u ? await checkPassword(pw, u.password_hash) : (await checkPassword(pw, await (dummyHash ??= hashPassword("not-a-real-password"))), false);
     if (!ok) return void res.status(401).json({ error: "That email and password don't match." });
+    // a listed admin is let in even if their account was waiting for approval
+    if (u.status === "pending" && adminEmails().has(u.email) && (await promoteListedAdmins(u.email))) Object.assign(u, { role: "admin", status: "active" });
+    if (u.status === "active" && u.role !== "admin" && adminEmails().has(u.email) && (await promoteListedAdmins(u.email))) u.role = "admin";
     if (u.status === "unverified") return void res.status(403).json({ code: "unverified", error: "Confirm your email first. We can send the link again." });
     if (u.status === "pending") return void res.status(403).json({ code: "pending", error: "Your account is waiting for an admin to approve it. You'll get an email when it's ready." });
     if (u.status === "disabled") return void res.status(403).json({ code: "disabled", error: "This account has been disabled. Contact your Rookker admin." });

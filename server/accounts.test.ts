@@ -185,3 +185,28 @@ test("the landing page (SITE_URL and its www twin) may sign people in, and nothi
   await c.call("POST", "/api/auth/forgot", { email: "cy@hookky.test" });
   assert.equal(linkIn("cy@hookky.test", /new password/)!.origin, "https://rookker.test");
 });
+
+test("someone added to ADMIN_EMAILS later becomes admin: at sign-in, and at startup", { skip }, async () => {
+  const late = client();
+  // Bea signs up and confirms before she's on the list: she waits for approval like anyone
+  await late.call("POST", "/api/auth/signup", { email: "bea@hookky.test", password: "bea's long password", name: "Bea" });
+  const link = linkIn("bea@hookky.test", /Confirm email/)!;
+  await late.call("GET", link.pathname + link.search);
+  assert.equal((await late.call("POST", "/api/auth/login", { email: "bea@hookky.test", password: "bea's long password" })).json.code, "pending");
+  // the owner adds her address to ADMIN_EMAILS: her next sign-in lets her in, as an admin
+  process.env.ADMIN_EMAILS = "owner@hookky.test, bea@hookky.test, nobody-yet@hookky.test";
+  const r = await late.call("POST", "/api/auth/login", { email: "bea@hookky.test", password: "bea's long password" });
+  assert.equal(r.status, 200);
+  assert.equal(r.json.user.role, "admin");
+  assert.equal((await late.call("GET", "/api/admin/users")).status, 200, "she can approve people now");
+  // an unconfirmed account on the list isn't promoted (confirming proves the address); a disabled one stays disabled
+  const { db } = await import("./db");
+  const acc = await import("./accounts");
+  await late.call("POST", "/api/auth/signup", { email: "nobody-yet@hookky.test", password: "a long enough password" });
+  await db().query("update users set status = 'disabled' where email = 'ana@hookky.test'");
+  process.env.ADMIN_EMAILS += ", ana@hookky.test";
+  await acc.promoteListedAdmins();
+  const rows = (await db().query("select email, role, status from users where email in ('nobody-yet@hookky.test', 'ana@hookky.test') order by email")).rows;
+  assert.deepEqual(rows.map((x) => `${x.email}:${x.role}:${x.status}`), ["ana@hookky.test:user:disabled", "nobody-yet@hookky.test:user:unverified"]);
+  process.env.ADMIN_EMAILS = "owner@hookky.test";
+});
