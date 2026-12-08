@@ -198,6 +198,21 @@ async function sendVerify(req: Request, u: { id: number; email: string; name: st
  * nobody could give. Unconfirmed accounts aren't promoted: confirming proves the address is theirs.
  * Disabled accounts stay disabled. Runs at startup and at each sign-in.
  */
+/** For the health check, counts only (never addresses): how many addresses are listed, and how many accounts are active admins. */
+let adminCount: { at: number; n: number } | null = null;
+export async function adminStatus(): Promise<{ listed: number; active: number | null }> {
+  const listed = adminEmails().size;
+  if (!adminCount || Date.now() - adminCount.at > 60_000) {
+    try {
+      const r = await db().query("select count(*)::int as n from users where role = 'admin' and status = 'active'");
+      adminCount = { at: Date.now(), n: r.rows[0].n };
+    } catch {
+      return { listed, active: null };
+    }
+  }
+  return { listed, active: adminCount.n };
+}
+
 export async function promoteListedAdmins(email?: string): Promise<number> {
   const list = [...adminEmails()].filter((e) => !email || e === email);
   if (!list.length) return 0;

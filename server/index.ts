@@ -22,7 +22,7 @@ import { loadLimits, setLimits, limits as videoLimits, report as videoReport, re
 import { checkConnection, rememberCheck, checkStates, hasKey } from "./videoChecks";
 import { toAac, aacAvailable } from "./aac";
 import { generate as aiVideoGenerate, jobStatus as aiVideoStatus, aiVideoConfigured, aiVideoUsage, prices as aiVideoPrices, aiVideoProviders, aiVideoRoutes, aiVideoConnections, testClip as aiVideoTestClip, cheapestOn as aiVideoCheapest, serveFile as aiVideoFile, serveInput as aiVideoInput, AiVideoError } from "./aivideo";
-import { accountRoutes, requireUser, sameOrigin, takeAgentTurn, authCors, promoteListedAdmins } from "./accounts";
+import { accountRoutes, requireUser, sameOrigin, takeAgentTurn, authCors, promoteListedAdmins, adminStatus } from "./accounts";
 import { mailConfigured } from "./mailer";
 import { safeFetch, readLimited, BlockedUrlError } from "./safeFetch";
 import { transcribe, transcriptionProvider } from "./transcribe";
@@ -79,9 +79,10 @@ if (accounts) {
 }
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 60 * 1024 * 1024 } });
 
-app.get("/api/health", (_req, res) => {
+app.get("/api/health", async (_req, res) => {
   void recheckClaude();
-  res.json({ agent: claudeConfigured() ? "claude" : "local", claude: claudeCheck(), voice: voiceAvailable(), exportAac: aacAvailable(), aiVideo: aiVideoConfigured(), aiVideoProviders: aiVideoProviders(), aiVideoChecks: checkStates(ALL_ROUTES.filter(hasKey)), storage: storageOn() ? "r2" : null, ...(freepikVideoStatus() && { freepikVideo: { ...freepikVideoStatus(), licensedToday: licensesToday() } }), transcription: transcriptionProvider(), connectors: listConnectors(), accounts, ...(build && { build }), ...(process.env.RENDER_GIT_COMMIT && { commit: process.env.RENDER_GIT_COMMIT }) });
+  const admins = accounts ? await adminStatus() : undefined;
+  res.json({ ...(admins && { admins }), agent: claudeConfigured() ? "claude" : "local", claude: claudeCheck(), voice: voiceAvailable(), exportAac: aacAvailable(), aiVideo: aiVideoConfigured(), aiVideoProviders: aiVideoProviders(), aiVideoChecks: checkStates(ALL_ROUTES.filter(hasKey)), storage: storageOn() ? "r2" : null, ...(freepikVideoStatus() && { freepikVideo: { ...freepikVideoStatus(), licensedToday: licensesToday() } }), transcription: transcriptionProvider(), connectors: listConnectors(), accounts, ...(build && { build }), ...(process.env.RENDER_GIT_COMMIT && { commit: process.env.RENDER_GIT_COMMIT }) });
 });
 
 app.post("/api/agent", async (req, res) => {
