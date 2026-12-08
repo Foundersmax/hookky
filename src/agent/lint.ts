@@ -23,7 +23,7 @@ const IMAGE_TEMPLATES = new Set(["product-hero", "split-feature", "fullbleed", "
 const HEADLINE_MAX: Record<string, number> = { "hero-type": 9, "word-slam": 10, scramble: 10, "zoom-through": 10, "letter-wave": 10, "outline-fill": 12, "flip-words": 10, typewriter: 14, "echo-stack": 8, "text-mask": 3, "word-stack": 8, "pov-caption": 12, rating: 22, quote: 22, "kinetic-words": 10, "feature-list": 5, "image-mosaic": 6, testimonials: 5, "before-after": 5 };
 const READ_WPS = 3.2;
 /** Text animations that carry a voice-over word by word: a run of one style is the design, not repetition. */
-const VOICE_TYPE = new Set(["word-slam", "scramble", "zoom-through", "letter-wave", "outline-fill", "flip-words", "typewriter", "echo-stack"]); // comfortable on-screen reading speed, words per second
+const VOICE_TYPE = new Set(["word-slam", "scramble", "zoom-through", "letter-wave", "outline-fill", "flip-words", "typewriter", "echo-stack", "fade-rise", "mask-reveal", "tracking-in", "underline", "word-light"]); // comfortable on-screen reading speed, words per second
 
 export function lintStoryboard({ scenes, brand, assetIds, audio }: LintInput): Note[] {
   const notes: Note[] = [];
@@ -109,7 +109,7 @@ export function lintStoryboard({ scenes, brand, assetIds, audio }: LintInput): N
     // Chats and notifications reveal one line at a time: each needs about a second to land.
     const staged = s.template === "chat" || s.template === "notification";
     const needed = staged ? 0.6 + (s.items?.length ?? 0) * 1.1 + hw / READ_WPS : textWords / READ_WPS + 0.8;
-    if (!["kinetic-words", "word-slam", "scramble", "zoom-through", "letter-wave", "outline-fill", "flip-words", "typewriter", "echo-stack"].includes(s.template) && textWords && s.duration < needed) {
+    if (!["kinetic-words", "word-slam", "scramble", "zoom-through", "letter-wave", "outline-fill", "flip-words", "typewriter", "echo-stack", "fade-rise", "mask-reveal", "tracking-in", "underline", "word-light"].includes(s.template) && textWords && s.duration < needed) {
       const short = s.duration < needed * 0.8;
       add(i, short ? "warn" : "tip", "too-fast", `Scene ${n}: ${textWords} words in ${s.duration.toFixed(1)}s ${short ? "is too quick to read" : "is a little quick"}. Give it about ${needed.toFixed(1)}s or trim the copy.`);
     }

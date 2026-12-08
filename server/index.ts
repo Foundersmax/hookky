@@ -15,7 +15,7 @@ import { licenseFreepikVideo, licensesToday, freepikVideoStatus, probeFreepikVid
 import { runAgentTurn, claudeConfigured, resetConversation, claudeCheck, probeClaude } from "./agent";
 import { listConnectors, searchVisuals, searchVideos, importFromUrl, magnificUpscale, reportStockUse, type Orientation } from "./connectors";
 import { proxyVideo } from "./videoProxy";
-import { accountsEnabled, migrate } from "./db";
+import { accountsEnabled, migrate, closeDb } from "./db";
 import { loadSwitches, setSwitch, envOff, ALL_ROUTES } from "./aivideoSwitches";
 import { storageOn, storageBucket } from "./storage";
 import { loadLimits, setLimits, limits as videoLimits, report as videoReport, recentFailures, type Actor } from "./videoLedger";
@@ -48,8 +48,21 @@ app.set("trust proxy", 1);
 // The health check stays open so the host can probe it.
 // With accounts on (DATABASE_URL), sign-in replaces this shared password.
 const accounts = accountsEnabled();
+/** Run a start-up step that needs the database, retrying while it wakes up (Render's can take a while after a deploy or a pause). */
+async function withRetry<T>(what: string, fn: () => Promise<T>, tries = 8): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e: any) {
+      if (i >= tries) throw e;
+      const wait = Math.min(30_000, 1000 * 2 ** (i - 1));
+      console.warn(`${what} failed (${e?.message ?? e}); trying again in ${Math.round(wait / 1000)}s (${i}/${tries - 1})`);
+      await new Promise((r) => setTimeout(r, wait));
+    }
+  }
+}
 if (accounts) {
-  await migrate();
+  await withRetry("Connecting to the database", migrate);
   await promoteListedAdmins().then((n) => n && console.log(`Made ${n} account(s) from ADMIN_EMAILS admin.`)).catch((e) => console.error("Couldn't apply ADMIN_EMAILS:", e.message));
   await loadSwitches().catch((e) => console.error("Couldn't read the AI video switches:", e.message));
   await loadLimits().catch((e) => console.error("Couldn't read the AI video limits:", e.message));
@@ -460,8 +473,17 @@ app.use("/api", (err: any, _req: express.Request, res: express.Response, next: e
 
 if (process.env.NODE_ENV === "production") {
   const dist = path.join(here, "..", "dist");
-  app.use(express.static(dist));
-  app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(dist, "index.html")));
+  // Hashed bundles never change: cache them for a year. The page itself is always checked again,
+  // so a deploy reaches everyone on their next load instead of a stale page asking for old files.
+  app.use(
+    express.static(dist, {
+      index: false,
+      setHeaders: (res, file) => res.setHeader("Cache-Control", /[\\/]assets[\\/]/.test(file) ? "public, max-age=31536000, immutable" : "no-cache"),
+    }),
+  );
+  // a missing bundle file is a 404 (an old page asking after a deploy), not the app's HTML
+  app.get(/^\/assets\//, (_req, res) => res.status(404).type("text/plain").send("Not found"));
+  app.get(/^(?!\/api).*/, (_req, res) => (res.setHeader("Cache-Control", "no-cache"), res.sendFile(path.join(dist, "index.html"))));
 }
 
 // A key that failed may have been replaced in the meantime; look again at most every 5 minutes.
@@ -474,9 +496,35 @@ async function recheckClaude() {
 }
 
 const port = Number(process.env.PORT || 8787);
-app.listen(port, () => {
+const server = app.listen(port, () => {
   if (process.env.NODE_ENV === "production" && !password && !accounts) console.warn("Neither DATABASE_URL (accounts) nor HOOKKY_PASSWORD is set: anyone with the URL can use this deploy and its API keys.");
   console.log(`Rookker API on http://localhost:${port}  ·  agent: ${claudeConfigured() ? "Claude" : "local director"}  ·  transcription: ${transcriptionProvider()}`);
   if (process.env.NODE_ENV !== "test") void probeFreepikVideo();
   if (claudeConfigured() && process.env.NODE_ENV !== "test") void probeClaude().then((c) => c === "ok" && console.log("Claude key check: ok"));
-});
+});// Behind Render's proxy: keep idle connections open longer than it does, so it never reuses one
+// this server has just closed (which shows up as a stray 502).
+server.keepAliveTimeout = 75_000;
+server.headersTimeout = 80_000;
+server.requestTimeout = 15 * 60_000; // long uploads and conversions, but nothing that hangs forever
+
+// On a deploy Render sends SIGTERM: stop taking new requests, let the ones in flight finish
+// (an AI video being sent, sound being converted), then close the database and exit.
+let stopping = false;
+const shutdown = (signal: string) => {
+  if (stopping) return;
+  stopping = true;
+  console.log(`${signal}: finishing requests in flight, then stopping.`);
+  const force = setTimeout(() => (console.warn("Some requests didn't finish in time; stopping anyway."), process.exit(0)), 25_000);
+  force.unref();
+  server.close(async () => {
+    try {
+      if (accounts) await closeDb();
+    } catch {}
+    process.exit(0);
+  });
+  // idle keep-alive connections would hold close() open
+  (server as any).closeIdleConnections?.();
+};
+process.on("SIGTERM", () => shutdown("SIGTERM"));
+process.on("SIGINT", () => shutdown("SIGINT"));
+

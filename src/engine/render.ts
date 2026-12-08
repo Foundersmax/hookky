@@ -4,7 +4,7 @@ import { clamp, ease, lerp, win, rgba, mix, contrast, hash } from "./util";
 import { layoutText, drawLayout, drawLabel, displayWeight, displayTracking, stripMarks, measure, type FontSpec, type Layout } from "./text";
 import { hasFx, applyFx } from "./fx";
 import { EXTRA_TEMPLATES } from "./templates2";
-import { TEXT_TEMPLATES } from "./textfx";
+import { TEXT_TEMPLATES, MINIMAL_TEXT } from "./textfx";
 import { EXTRA_BACKGROUNDS } from "./backgrounds";
 import { MOGRAPH_TEMPLATES } from "./mograph";
 import { DATA_TEMPLATES } from "./mographData";
@@ -292,7 +292,7 @@ const ZOOM: Record<string, number> = {
   // already sized to the frame: big type, full-bleed pictures, camera moves
   "kinetic-words": 1, marquee: 1, "shape-burst": 1, "image-mosaic": 1, fullbleed: 1, "before-after": 1, "text-mask": 1, spotlight: 1, "split-feature": 1, "device-mockup": 1,
   "hero-type": 1.3, "stat-hero": 1.3, "card-stack": 1.15, "cursor-demo": 1, "phone-screens": 1.25, bento: 1.2, integrations: 1.2, checklist: 1.25,
-  "word-stack": 1, "word-slam": 1, scramble: 1, "zoom-through": 1, "letter-wave": 1, "outline-fill": 1, "flip-words": 1, "echo-stack": 1, "dashboard-focus": 1, "pov-caption": 1,
+  "word-stack": 1, "word-slam": 1, scramble: 1, "zoom-through": 1, "letter-wave": 1, "outline-fill": 1, "flip-words": 1, "echo-stack": 1, "fade-rise": 1, "mask-reveal": 1, "tracking-in": 1, "underline": 1, "word-light": 1, "dashboard-focus": 1, "pov-caption": 1,
   // UI-like and list-like scenes need the most
   chat: 1.3, versus: 1.5, typewriter: 1.5, notification: 1.4, "feature-list": 1.4, testimonials: 1.4, rating: 1.4, "logo-reveal": 1.4, "logo-sting": 1.4,
   "icon-hero": 1.35, "metric-ring": 1.35, "icon-orbit": 1.3, "kpi-grid": 1.35, "donut-chart": 1.35, "column-chart": 1.35, "line-chart": 1.3, "world-map": 1.3, "route-map": 1.3, "live-metrics": 1.3,
@@ -675,6 +675,7 @@ export type Tpl = (g: G) => void;
 const TEMPLATES: Record<string, Tpl> = {
   ...EXTRA_TEMPLATES,
   ...TEXT_TEMPLATES,
+  ...MINIMAL_TEXT,
   ...MOGRAPH_TEMPLATES,
   ...DATA_TEMPLATES,
   ...DASH_TEMPLATES,

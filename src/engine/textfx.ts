@@ -373,3 +373,177 @@ export const TEXT_TEMPLATES: Record<string, Tpl> = {
     hitAll(g, size);
   },
 };
+
+// ---------------------------------------------------------------- minimal text animations
+// Quiet, editorial motion: sentence case, one weight, no shakes or flashes. Each shows the phrase
+// being spoken (a few words at a time) and moves only as much as it needs to.
+
+type Placed = { w: Word; text: string; x: number; y: number; width: number; line: number; em: boolean };
+/** The phrase being spoken at t, and how far into its exit it is (0 = fully shown, 1 = gone). */
+function phraseAt(g: G, ws: Word[], max = 4): { ph: Word[]; out: number } | null {
+  const phrases = chunkPhrases(ws, max);
+  let pi = -1;
+  phrases.forEach((ph, i) => g.t >= ph[0].s - 0.12 && (pi = i));
+  if (pi < 0) return null;
+  const ph = phrases[pi];
+  // leave just before the next phrase arrives (or hold to the end of the scene)
+  const next = phrases[pi + 1]?.[0].s;
+  const out = next === undefined ? 0 : clamp((g.t - (next - 0.22)) / 0.18);
+  return { ph, out };
+}
+/** Lay a phrase out in centred lines at the largest calm size that fits. */
+function placePhrase(g: G, ph: Word[], em: Set<string>, maxSize: number): { items: Placed[]; size: number; lh: number } {
+  const { ctx, W, H, pad } = g;
+  const maxW = W - pad * 2.4;
+  const words = ph.map((w) => w.w.replace(/\*/g, ""));
+  const one = words.join(" ");
+  // fit the whole phrase on up to two lines
+  let size = Math.min(maxSize, fit(g, one, maxW * (one.length > 18 ? 1.9 : 1), maxSize));
+  size = Math.max(size, 28 * g.u);
+  font(g, size);
+  const space = ctx.measureText(" ").width;
+  const rows: { items: Omit<Placed, "y" | "line">[]; width: number }[] = [{ items: [], width: 0 }];
+  ph.forEach((w, i) => {
+    const text = words[i];
+    const width = ctx.measureText(text).width;
+    let row = rows[rows.length - 1];
+    if (row.items.length && row.width + space + width > maxW) rows.push((row = { items: [], width: 0 }));
+    row.items.push({ w, text, x: row.width + (row.items.length ? space : 0), width, em: em.has(plain(w.w)) });
+    row.width += (row.items.length > 1 ? space : 0) + width;
+  });
+  const lh = size * 1.18;
+  const y0 = H / 2 - (rows.length * lh) / 2 + lh / 2;
+  const items: Placed[] = [];
+  rows.forEach((r, li) => r.items.forEach((it) => items.push({ ...it, x: W / 2 - r.width / 2 + it.x, y: y0 + li * lh, line: li })));
+  return { items, size, lh };
+}
+const calmSize = (g: G) => (g.portrait ? g.W * 0.115 : g.H * 0.115);
+
+export const MINIMAL_TEXT: Record<string, Tpl> = {
+  /** Each word drifts up a little and fades in as it's said. */
+  "fade-rise"(g) {
+    const { ctx, c, u } = g;
+    const ws = spoken(g, "Less, but better"), em = marked(g.scene.headline);
+    const at = phraseAt(g, ws);
+    if (!at) return;
+    const { items, size } = placePhrase(g, at.ph, em, calmSize(g));
+    font(g, size);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    for (const it of items) {
+      const p = ease.outCubic(clamp((g.t - it.w.s + 0.1) / 0.45));
+      if (p <= 0) continue;
+      ctx.globalAlpha = p * (1 - at.out);
+      ctx.fillStyle = it.em ? c.accent : c.fg;
+      ctx.fillText(it.text, it.x, it.y + (1 - p) * 18 * u - at.out * 10 * u);
+    }
+    ctx.globalAlpha = 1;
+    hitAll(g, size);
+  },
+
+  /** Each line slides up from behind an invisible edge, like an editorial title. */
+  "mask-reveal"(g) {
+    const { ctx, c } = g;
+    const ws = spoken(g, "Quietly confident"), em = marked(g.scene.headline);
+    const at = phraseAt(g, ws, 5);
+    if (!at) return;
+    const { items, size, lh } = placePhrase(g, at.ph, em, calmSize(g));
+    font(g, size);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    const lines = [...new Set(items.map((i) => i.line))];
+    for (const ln of lines) {
+      const row = items.filter((i) => i.line === ln);
+      const start = row[0].w.s - 0.08;
+      const p = ease.outQuart(clamp((g.t - start) / 0.55));
+      if (p <= 0) continue;
+      const y = row[0].y;
+      ctx.save();
+      // the edge: a clip box exactly one line tall
+      ctx.beginPath();
+      ctx.rect(0, y - lh * 0.55, g.W, lh * 1.1);
+      ctx.clip();
+      const dy = (1 - p) * lh * 0.9 - at.out * lh * 0.9;
+      for (const it of row) {
+        ctx.fillStyle = it.em ? c.accent : c.fg;
+        ctx.fillText(it.text, it.x, y + dy);
+      }
+      ctx.restore();
+    }
+    hitAll(g, size);
+  },
+
+  /** Letters start widely spaced and faint, then settle into the word. */
+  "tracking-in"(g) {
+    const { ctx, c, W, H, pad } = g;
+    const ws = spoken(g, "Made with care"), em = marked(g.scene.headline);
+    // two words at a time: wide-spaced letters need room, and the words stay large
+    const at = phraseAt(g, ws, 2);
+    if (!at) return;
+    const text = at.ph.map((w) => w.w.replace(/\*/g, "")).join(" ");
+    const isEm = at.ph.some((w) => em.has(plain(w.w)));
+    const size = Math.max(calmSize(g) * 0.55, Math.min(calmSize(g) * 0.95, fit(g, text, (W - pad * 2.4) * 0.82, calmSize(g) * 0.95)));
+    const p = ease.outCubic(clamp((g.t - at.ph[0].s + 0.1) / 0.9));
+    font(g, size);
+    // wide → tight: the spacing eases in while the opacity comes up, never wider than the frame allows
+    const room = Math.max(0, (W - pad * 2 - ctx.measureText(text).width) / Math.max(1, text.length));
+    (ctx as any).letterSpacing = `${(1 - p) * Math.min(size * 0.45, room)}px`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.globalAlpha = clamp(p * 1.4) * (1 - at.out);
+    ctx.fillStyle = isEm ? c.accent : c.fg;
+    ctx.fillText(text, W / 2, H / 2);
+    ctx.globalAlpha = 1;
+    (ctx as any).letterSpacing = "0px";
+    hitAll(g, size);
+  },
+
+  /** The phrase fades in; a hairline draws under the key word as it's said. */
+  underline(g) {
+    const { ctx, c, u } = g;
+    const ws = spoken(g, "The *one* that matters"), em = marked(g.scene.headline);
+    const at = phraseAt(g, ws, 5);
+    if (!at) return;
+    const { items, size } = placePhrase(g, at.ph, em, calmSize(g));
+    // the word to underline: an accent word, else the longest
+    const key = items.find((i) => i.em) ?? [...items].sort((a, b) => b.text.length - a.text.length)[0];
+    const show = ease.outCubic(clamp((g.t - at.ph[0].s + 0.15) / 0.4)) * (1 - at.out);
+    font(g, size);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    ctx.globalAlpha = show;
+    for (const it of items) {
+      ctx.fillStyle = it === key ? c.fg : rgba(c.fg, 0.82);
+      ctx.fillText(it.text, it.x, it.y);
+    }
+    const draw = ease.inOutCubic(clamp((g.t - key.w.s) / 0.5));
+    if (draw > 0) {
+      ctx.fillStyle = c.accent;
+      ctx.globalAlpha = 1 - at.out;
+      ctx.fillRect(key.x, key.y + size * 0.56, key.width * draw, Math.max(3 * u, size * 0.055));
+    }
+    ctx.globalAlpha = 1;
+    hitAll(g, size);
+  },
+
+  /** The whole phrase sits dim; each word brightens as it's spoken. */
+  "word-light"(g) {
+    const { ctx, c } = g;
+    const ws = spoken(g, "Every word in its moment"), em = marked(g.scene.headline);
+    const at = phraseAt(g, ws, 6);
+    if (!at) return;
+    const { items, size } = placePhrase(g, at.ph, em, calmSize(g) * 0.92);
+    const enter = ease.outCubic(clamp((g.t - at.ph[0].s + 0.2) / 0.35)) * (1 - at.out);
+    font(g, size);
+    ctx.textAlign = "left";
+    ctx.textBaseline = "middle";
+    for (const it of items) {
+      const lit = ease.outCubic(clamp((g.t - it.w.s + 0.05) / 0.22));
+      ctx.globalAlpha = enter * lerp(0.22, 1, lit);
+      ctx.fillStyle = it.em && lit > 0.5 ? c.accent : c.fg;
+      ctx.fillText(it.text, it.x, it.y);
+    }
+    ctx.globalAlpha = 1;
+    hitAll(g, size);
+  },
+};

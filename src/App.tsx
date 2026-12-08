@@ -13,6 +13,7 @@ import { Logo } from "./components/Logo";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { Home } from "./components/Home";
+import { AppBanners } from "./components/AppBanners";
 import { FootageFinder } from "./components/FootageFinder";
 import { VideoStudio } from "./components/VideoStudio";
 import { Versions } from "./components/Versions";
@@ -247,6 +248,7 @@ export function App() {
 
   return (
     <div className="app">
+      <AppBanners />
       <header className="topbar">
         <button className="brandmark" onClick={goHome} aria-label="All projects">
           <Logo height={22} />

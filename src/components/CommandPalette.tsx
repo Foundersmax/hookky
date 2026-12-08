@@ -64,6 +64,11 @@ export const STARTER_CONTENT: Partial<Record<Scene["template"], Partial<Scene>>>
   "flip-words": { headline: "Bold *moves* only" },
   typewriter: { headline: "Write it. Ship it. *Win*." },
   "echo-stack": { headline: "*Louder*" },
+  "fade-rise": { headline: "Less, but *better*" },
+  "mask-reveal": { headline: "Quietly *confident*" },
+  "tracking-in": { headline: "Made with *care*" },
+  underline: { headline: "The *one* that matters" },
+  "word-light": { headline: "Every word in its *moment*" },
   "icon-hero": { icons: ["lucide:sparkles"], headline: "Made *simple*" },
   "icon-list": { headline: "Why it *works*", items: ["Fast", "Secure", "Simple"], icons: ["lucide:zap", "lucide:shield-check", "lucide:check-circle"] },
   "metric-ring": { stat: { value: 87, suffix: "%", label: "of users feel the difference" }, icons: ["lucide:heart-pulse"] },
@@ -97,7 +102,7 @@ const TEMPLATE_NAMES: Record<string, string> = {
   "stat-counter": "Stat counter", "image-mosaic": "Image mosaic", fullbleed: "Full-bleed image", quote: "Quote", marquee: "Marquee", "shape-burst": "Shape burst", "logo-sting": "Logo sting", "cta-end": "End card",
   "device-mockup": "Device mockup", countdown: "Countdown", "price-card": "Price card", testimonials: "Testimonials", "before-after": "Before / after", "logo-reveal": "Logo reveal", audiogram: "Audiogram",
   "text-mask": "Text mask", chat: "Chat thread", notification: "Notifications", "pov-caption": "POV caption", versus: "Versus", rating: "Star rating", spotlight: "Spotlight", "word-stack": "Word stack",
-  "word-slam": "Word slam", scramble: "Scramble", "zoom-through": "Zoom through", "letter-wave": "Letter wave", "outline-fill": "Outline fill", "flip-words": "Flip words", typewriter: "Typewriter", "echo-stack": "Echo stack",
+  "word-slam": "Word slam", scramble: "Scramble", "zoom-through": "Zoom through", "letter-wave": "Letter wave", "outline-fill": "Outline fill", "flip-words": "Flip words", typewriter: "Typewriter", "echo-stack": "Echo stack", "fade-rise": "Fade rise", "mask-reveal": "Mask reveal", "tracking-in": "Tracking in", underline: "Underline", "word-light": "Word light",
   "icon-hero": "Icon hero", "icon-list": "Icon list", "metric-ring": "Metric ring", "process-flow": "Process flow", "bar-compare": "Bar compare", "icon-orbit": "Icon orbit", "line-chart": "Line chart", "column-chart": "Column chart", "donut-chart": "Donut chart", "kpi-grid": "KPI grid", "world-map": "World map", "route-map": "Route map", "hero-type": "Hero type", "stat-hero": "Big number", bento: "Bento grid", "card-stack": "Card stack", "cursor-demo": "Cursor demo", "phone-screens": "Phone app", integrations: "Integrations hub", checklist: "Checklist", dashboard: "Dashboard", "dashboard-focus": "Dashboard tour", "live-metrics": "Live metrics",
 };
 

@@ -108,6 +108,16 @@ const MINIMAL: Format[] = [
     blurb: "The message types itself out with a caret, a quiet underline on the words that matter.", open: (b) => `Dear ${b.audience}, we made it simple.` }),
   minimal({ id: "echo-chamber", name: "Echo", category: "Social hooks", hook: "A word and its outline", aspect: "9:16", style: "aurora", swatch: ["#0C0D19", "#25263a"], anim: "echo-stack", bgs: ["solid", "gradient"],
     blurb: "Each word with a faint outlined echo above and below. Minimal, with rhythm.", open: () => "Quietly better" }),
+  minimal({ id: "editorial-rise", name: "Editorial", category: "Brand & story", hook: "Words drift up into place", aspect: "9:16", style: "swiss", swatch: ["#F3F0E9", "#e2ddd2"], anim: "fade-rise", bgs: ["solid", "solid"],
+    blurb: "Sentence-case words rise a few pixels and fade in as they're said. Like a magazine, in motion.", open: () => "Less, but better" }),
+  minimal({ id: "title-mask", name: "Title Card", category: "Brand & story", hook: "Lines slide up from an edge", aspect: "16:9", style: "noir", swatch: ["#0B0B0C", "#2c2c2e"], anim: "mask-reveal", bgs: ["solid", "gradient"],
+    blurb: "Each line rises from behind an invisible edge, like a film's title card. Calm and cinematic.", open: (b) => `A quieter kind of ${words(b.what, 2).toLowerCase()}` }),
+  minimal({ id: "settle", name: "Settle", category: "E-commerce", hook: "Letters settle from wide spacing", aspect: "4:5", style: "blush", swatch: ["#F6E9E4", "#e8d6cf"], anim: "tracking-in", bgs: ["solid", "gradient"],
+    blurb: "Short phrases arrive wide and faint, then settle into the word. Luxury-brand calm.", open: () => "Made with care" }),
+  minimal({ id: "hairline", name: "Hairline", category: "Apps & SaaS", hook: "A thin line under the key word", aspect: "16:9", style: "mono", swatch: ["#E9E7E1", "#d6d3cb"], anim: "underline", bgs: ["solid", "grid"],
+    blurb: "The phrase appears, and a hairline draws under the word that matters as it's spoken.", open: (b) => `The *simple* way to ${words(b.what, 2).toLowerCase()}` }),
+  minimal({ id: "spoken-light", name: "Spoken", category: "Social hooks", hook: "Each word lights up as it's said", aspect: "9:16", style: "noir", swatch: ["#0B0B0C", "#333336"], anim: "word-light", bgs: ["solid", "gradient"],
+    blurb: "The whole line sits dim and each word brightens with the voice. Easy to follow without sound.", open: () => "Listen for a second" }),
 ];
 
 // ---------------------------------------------------------------- the formats
@@ -500,7 +510,7 @@ FORMATS.push(
 
 // ---------------------------------------------------------------- voice-over
 /** Templates whose headline can carry the spoken words, and how many words each holds. */
-const CARRY: Partial<Record<Scene["template"], number>> = { "word-slam": 12, scramble: 12, "zoom-through": 12, "letter-wave": 12, "outline-fill": 14, "flip-words": 12, typewriter: 16, "echo-stack": 12, "title-reveal": 6, "kinetic-words": 10, "word-stack": 6, "pov-caption": 10, fullbleed: 6, spotlight: 4, quote: 16, "split-feature": 6, "product-hero": 4, "device-mockup": 5, marquee: 4 };
+const CARRY: Partial<Record<Scene["template"], number>> = { "word-slam": 12, scramble: 12, "zoom-through": 12, "letter-wave": 12, "outline-fill": 14, "flip-words": 12, typewriter: 16, "echo-stack": 12, "fade-rise": 12, "mask-reveal": 12, "tracking-in": 12, "underline": 12, "word-light": 12, "title-reveal": 6, "kinetic-words": 10, "word-stack": 6, "pov-caption": 10, fullbleed: 6, spotlight: 4, quote: 16, "split-feature": 6, "product-hero": 4, "device-mockup": 5, marquee: 4 };
 
 /**
  * Build a format around a voice-over: one beat per spoken phrase (cut in the pauses), the
@@ -644,7 +654,7 @@ export function buildFormat(f: Format, brief: Partial<Brief>, images: string[]):
   const n = (t?: string) => (t ? t.replace(/\*/g, "").trim().split(/\s+/).filter(Boolean).length : 0);
   const scenes = f.build(b, images).map((s) => {
     // These reveal their text over time (words, messages, alerts), so their designed pace stands.
-    if (["kinetic-words", "audiogram", "chat", "notification", "word-slam", "scramble", "zoom-through", "letter-wave", "outline-fill", "flip-words", "typewriter", "echo-stack"].includes(s.template)) return s;
+    if (["kinetic-words", "audiogram", "chat", "notification", "word-slam", "scramble", "zoom-through", "letter-wave", "outline-fill", "flip-words", "typewriter", "echo-stack", "fade-rise", "mask-reveal", "tracking-in", "underline", "word-light"].includes(s.template)) return s;
     const wordsOn = n(s.headline) + n(s.subline) + (s.items ?? []).reduce((a, it) => a + n(it), 0) + n(s.stat?.label);
     return { ...s, duration: +Math.min(15, Math.max(s.duration, wordsOn / 3.2 + 0.85)).toFixed(2) };
   });
