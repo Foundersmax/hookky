@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # run by hand (Actions → CI → Run workflow) when GitHub misses a push: checks, then deploys main
+  workflow_dispatch:
 
 jobs:
   check:
@@ -49,7 +51,7 @@ jobs:
   # app.rookker.com serves this commit's build. Skipped until the RENDER_DEPLOY_HOOK_URL secret exists.
   deploy:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     concurrency:
